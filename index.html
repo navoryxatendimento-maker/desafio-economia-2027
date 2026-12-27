@@ -43,7 +43,7 @@ main{max-width:720px;margin:auto}.hero,.panel{background:var(--card);border:1px 
 <button class="action" id="confirm" disabled>Confirmar depósitos realizados</button>
 <button class="action secondary" id="clear">Limpar seleção</button>
 </div>
-<div class="note">As marcações ficam salvas e são compartilhadas: quem abrir este link vê a mesma cartela atualizada, em qualquer aparelho, sem precisar de conta. Para desmarcar um valor marcado por engano, toque nele na aba Concluídos.</div>
+<div class="note">As marcações ficam salvas e são compartilhadas: quem abrir este link vê a mesma cartela atualizada, em qualquer aparelho, sem precisar de conta. Para desmarcar um valor marcado por engano, toque nele e confirme.</div>
 </section>
 <div class="footer">Feito com carinho para acompanhar suas conquistas. ♡</div>
 </main>
@@ -113,7 +113,7 @@ async function unmark(v){
 $('grid').addEventListener('click',e=>{
  const b=e.target.closest('[data-value]'); if(!b)return;
  const v=Number(b.dataset.value);
- if(done.has(v)){ if(filter==='done')unmark(v); return; }
+ if(done.has(v)){ unmark(v); return; }
  selected.has(v)?selected.delete(v):selected.add(v); render();
 });
 $('filters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;filter=b.dataset.filter;selected.clear();render()});
