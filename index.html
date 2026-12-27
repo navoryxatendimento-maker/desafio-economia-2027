@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8f3f0">
+<title>Meu desafio de economia 2027</title>
+<style>
+:root{--bg:#fbf7f4;--card:#fffdfa;--ink:#514640;--muted:#93847c;--rose:#d9a9a0;--rose2:#f3e3df;--green:#628b72;--line:#eaded8}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#fbf7f4,#f5eeeb);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);padding:22px 14px 40px}
+main{max-width:720px;margin:auto}.hero,.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 8px 28px #70574a0c}
+.hero{text-align:center}.eyebrow{letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-size:11px}.hero h1{font-family:Georgia,serif;font-weight:500;font-size:clamp(28px,6vw,42px);margin:9px 0 4px}.target{font:bold 32px Georgia,serif;color:var(--green)}.sub{color:var(--muted);font-size:14px}
+.panel{margin-top:15px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.stat{background:#faf5f2;border-radius:15px;padding:13px}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{font-size:21px}.bar{height:11px;background:#eee5e0;border-radius:99px;overflow:hidden;margin:15px 0 7px}.bar span{height:100%;display:block;background:var(--green);width:0;transition:width .2s}.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.controls{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.controls button,.action{border:1px solid var(--line);border-radius:999px;padding:9px 14px;background:#fffdfa;color:var(--ink);font-weight:600;cursor:pointer}.controls button.active{background:var(--rose2);border-color:var(--rose)}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.tile{border:1px solid var(--line);border-radius:13px;background:#faf7f5;min-height:65px;padding:8px 4px;color:var(--ink);cursor:pointer}.tile b{display:block;font-size:17px}.tile span{font-size:11px;color:var(--muted)}.tile.done{background:#eaf1eb;border-color:#a9c4af;color:#426b50}.tile.done span{color:#628b72}.tile.selected{outline:2px solid var(--rose);background:var(--rose2)}.selection{background:#faf5f2;border-radius:14px;padding:14px;margin-top:14px}.action{background:var(--green);color:white;border:0;border-radius:12px;width:100%;padding:13px;margin-top:10px}.action.secondary{background:#fffdfa;color:var(--ink);border:1px solid var(--line)}.action:disabled{opacity:.45;cursor:default}.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:14px}.empty{color:var(--muted);text-align:center;padding:22px}.footer{text-align:center;color:var(--muted);font-size:12px;margin:18px}.status{font-size:12px;color:var(--muted);text-align:center;margin-top:10px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(7,minmax(0,1fr))}.tile{min-height:70px}}
+</style>
+</head>
+<body><main>
+<section class="hero">
+<div class="eyebrow">um passo de cada vez · 2027</div>
+<h1>Meu desafio de economia</h1>
+<div class="target">R$ 9.000</div>
+<div class="sub">Escolha os valores na ordem que couber no seu bolso. Cada valor pode ser marcado uma única vez.</div>
+</section>
+<section class="panel">
+<div class="stats">
+<div class="stat"><small>Já economizado</small><strong id="saved">R$ 0,00</strong></div>
+<div class="stat"><small>Falta para a meta</small><strong id="remaining">R$ 9.000,00</strong></div>
+</div>
+<div class="bar"><span id="progress"></span></div>
+<div class="row sub"><span id="count">0 de 140 valores concluídos</span><b id="percent">0%</b></div>
+<div class="status" id="status">Carregando marcações…</div>
+</section>
+<section class="panel">
+<div class="row"><b>Sua cartela</b><span class="sub">R$ 1 a R$ 140</span></div>
+<div class="controls" id="filters">
+<button class="active" data-filter="all">Todos</button><button data-filter="available">Disponíveis</button><button data-filter="done">Concluídos</button>
+</div>
+<div class="grid" id="grid"></div>
+<div class="selection">
+<div class="sub">Valores selecionados</div>
+<strong id="selectedValues">Nenhum</strong>
+<div class="row" style="margin-top:8px"><span class="sub">Total selecionado</span><b id="selectedTotal">R$ 0,00</b></div>
+<button class="action" id="confirm" disabled>Confirmar depósitos realizados</button>
+<button class="action secondary" id="clear">Limpar seleção</button>
+</div>
+<div class="note">As marcações ficam salvas e são compartilhadas: quem abrir este link vê a mesma cartela atualizada, em qualquer aparelho, sem precisar de conta. Para desmarcar um valor marcado por engano, toque nele na aba Concluídos.</div>
+</section>
+<div class="footer">Feito com carinho para acompanhar suas conquistas. ♡</div>
+</main>
+<script>
+const SUPABASE_URL='https://iocrbhixckodqqwtjdcm.supabase.co';
+const SUPABASE_KEY='sb_publishable_S_IU3T02nR6uZ0kyVR1JOA_nWVjA_Fy';
+const API=SUPABASE_URL+'/rest/v1/marks';
+const HEADERS={'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'};
+let done=new Map(), selected=new Set(), filter='all', busy=false;
+const money=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const $=id=>document.getElementById(id);
+function setStatus(t){$('status').textContent=t}
+function render(){
+ const total=[...done.keys()].reduce((a,b)=>a+b,0), pct=Math.min(100,total/9000*100);
+ $('saved').textContent=money(total); $('remaining').textContent=money(Math.max(0,9000-total));
+ $('progress').style.width=pct+'%'; $('count').textContent=done.size+' de 140 valores concluídos'; $('percent').textContent=pct.toFixed(1).replace('.',',')+'%';
+ const values=Array.from({length:140},(_,i)=>140-i).filter(v=>filter==='all'||(filter==='done'?done.has(v):!done.has(v)));
+ $('grid').innerHTML=values.map(v=>{
+   const d=done.get(v);
+   const label=d?('✓ '+(d.marked_by?d.marked_by:'Concluído')):(selected.has(v)?'Selecionado':'Toque para escolher');
+   return '<button class="tile '+(d?'done':'')+' '+(selected.has(v)?'selected':'')+'" data-value="'+v+'"><b>R$ '+v+'</b><span>'+label+'</span></button>';
+ }).join('')||'<div class="empty">Nenhum quadradinho nesta categoria.</div>';
+ $('selectedValues').textContent=selected.size?[...selected].sort((a,b)=>b-a).map(v=>'R$ '+v).join(' · '):'Nenhum';
+ $('selectedTotal').textContent=money([...selected].reduce((a,b)=>a+b,0));
+ $('confirm').disabled=!selected.size||busy;
+ document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===filter));
+}
+async function load(silent){
+ try{
+  const r=await fetch(API+'?select=value,marked_by,marked_at&order=value.asc',{headers:HEADERS});
+  if(!r.ok)throw new Error(r.status);
+  const rows=await r.json();
+  done=new Map(rows.map(x=>[x.value,x]));
+  selected.forEach(v=>{if(done.has(v))selected.delete(v)});
+  render();
+  if(!silent)setStatus('Atualizado agora · marcações compartilhadas');
+ }catch(e){ if(!silent)setStatus('Não consegui carregar. Confira a internet e recarregue a página.'); }
+}
+async function confirmMarks(){
+ if(busy||!selected.size)return;
+ let name=localStorage.getItem('desafio-nome')||'';
+ if(!name){ name=(prompt('Qual é o seu nome? (aparece no valor que você marcar)')||'').trim(); if(name)localStorage.setItem('desafio-nome',name); }
+ busy=true; render(); setStatus('Salvando…');
+ const rows=[...selected].map(v=>({value:v,marked_by:name||null}));
+ try{
+  const r=await fetch(API,{method:'POST',headers:{...HEADERS,'Prefer':'resolution=ignore-duplicates,return=representation'},body:JSON.stringify(rows)});
+  if(!r.ok)throw new Error(r.status);
+  const savedRows=await r.json();
+  const total=savedRows.reduce((a,x)=>a+x.value,0);
+  selected.clear();
+  await load(true);
+  setStatus(savedRows.length?('Salvo! '+money(total)+' guardados 🎉'):'Esses valores já tinham sido marcados por outra pessoa.');
+ }catch(e){ setStatus('Não consegui salvar. Tente de novo.'); }
+ busy=false; render();
+}
+async function unmark(v){
+ if(busy)return;
+ if(!confirm('Desmarcar o valor de R$ '+v+'?'))return;
+ busy=true; setStatus('Desmarcando…');
+ try{
+  const r=await fetch(API+'?value=eq.'+v,{method:'DELETE',headers:HEADERS});
+  if(!r.ok)throw new Error(r.status);
+  await load(true); setStatus('Valor de R$ '+v+' desmarcado.');
+ }catch(e){ setStatus('Não consegui desmarcar. Tente de novo.'); }
+ busy=false; render();
+}
+$('grid').addEventListener('click',e=>{
+ const b=e.target.closest('[data-value]'); if(!b)return;
+ const v=Number(b.dataset.value);
+ if(done.has(v)){ if(filter==='done')unmark(v); return; }
+ selected.has(v)?selected.delete(v):selected.add(v); render();
+});
+$('filters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;filter=b.dataset.filter;selected.clear();render()});
+$('confirm').onclick=confirmMarks;
+$('clear').onclick=()=>{selected.clear();render()};
+load(false);
+setInterval(()=>load(true),8000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load(true)});
+</script></body></html>
